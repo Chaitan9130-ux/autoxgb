@@ -129,6 +129,7 @@ class NotificationService:
             message=message,
             alert_type="drift",
             severity="warning",
+            timestamp=timestamp,
         )
 
     def send_performance_alert(
@@ -157,6 +158,7 @@ class NotificationService:
             message=message,
             alert_type="performance",
             severity="warning",
+            timestamp=timestamp,
         )
 
     def send_retraining_notification(
@@ -194,6 +196,7 @@ class NotificationService:
             message=message,
             alert_type="retraining",
             severity=severity,
+            timestamp=timestamp,
         )
 
     def send_custom_alert(
@@ -222,6 +225,7 @@ class NotificationService:
             message=message,
             alert_type="custom",
             severity=severity,
+            timestamp=timestamp,
         )
 
     def _send_notification(
@@ -230,6 +234,7 @@ class NotificationService:
         message: str,
         alert_type: str,
         severity: str,
+        timestamp: Optional[datetime] = None,
     ) -> Dict[str, bool]:
         """Send notification through all enabled channels.
 
@@ -238,15 +243,19 @@ class NotificationService:
             message: Notification message
             alert_type: Type of alert
             severity: Alert severity level
+            timestamp: Alert timestamp (defaults to current time)
 
         Returns:
             Dictionary mapping channel to success status
         """
+        if timestamp is None:
+            timestamp = datetime.now()
+
         results = {}
 
         # Record notification
         record: Dict[str, Any] = {
-            "timestamp": datetime.now(),
+            "timestamp": timestamp,
             "subject": subject,
             "message": message,
             "alert_type": alert_type,
@@ -260,11 +269,15 @@ class NotificationService:
                 if channel == "email":
                     success = self._send_email(subject, message)
                 elif channel == "slack":
-                    success = self._send_slack(subject, message, severity)
+                    success = self._send_slack(subject, message, severity, timestamp=timestamp)
                 elif channel == "webhook":
-                    success = self._send_webhook(subject, message, alert_type, severity)
+                    success = self._send_webhook(
+                        subject, message, alert_type, severity, timestamp=timestamp
+                    )
                 elif channel == "file":
-                    success = self._log_to_file(subject, message, alert_type, severity)
+                    success = self._log_to_file(
+                        subject, message, alert_type, severity, timestamp=timestamp
+                    )
                 else:
                     success = False
 
@@ -309,10 +322,19 @@ class NotificationService:
         except Exception:
             return False
 
-    def _send_slack(self, subject: str, message: str, severity: str) -> bool:
+    def _send_slack(
+        self,
+        subject: str,
+        message: str,
+        severity: str,
+        timestamp: Optional[datetime] = None,
+    ) -> bool:
         """Send Slack notification."""
         if "slack" not in self.config:
             return False
+
+        if timestamp is None:
+            timestamp = datetime.now()
 
         config = self.config["slack"]
 
@@ -330,7 +352,7 @@ class NotificationService:
                     "color": color_map.get(severity, "#808080"),
                     "text": message,
                     "footer": "AutoXGBoost MLOps",
-                    "ts": int(datetime.now().timestamp()),
+                    "ts": int(timestamp.timestamp()),
                 }
             ],
         }
@@ -346,10 +368,20 @@ class NotificationService:
         except Exception:
             return False
 
-    def _send_webhook(self, subject: str, message: str, alert_type: str, severity: str) -> bool:
+    def _send_webhook(
+        self,
+        subject: str,
+        message: str,
+        alert_type: str,
+        severity: str,
+        timestamp: Optional[datetime] = None,
+    ) -> bool:
         """Send webhook notification."""
         if "webhook" not in self.config:
             return False
+
+        if timestamp is None:
+            timestamp = datetime.now()
 
         config = self.config["webhook"]
 
@@ -358,7 +390,7 @@ class NotificationService:
             "message": message,
             "alert_type": alert_type,
             "severity": severity,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": timestamp.isoformat(),
         }
 
         try:
@@ -373,23 +405,32 @@ class NotificationService:
         except Exception:
             return False
 
-    def _log_to_file(self, subject: str, message: str, alert_type: str, severity: str) -> bool:
+    def _log_to_file(
+        self,
+        subject: str,
+        message: str,
+        alert_type: str,
+        severity: str,
+        timestamp: Optional[datetime] = None,
+    ) -> bool:
         """Log notification to file."""
         if "file" not in self.config:
             self.config["file"] = {"log_dir": "./logs"}
+
+        if timestamp is None:
+            timestamp = datetime.now()
 
         config = self.config["file"]
         log_dir = Path(config["log_dir"])
         log_dir.mkdir(parents=True, exist_ok=True)
 
         # Create log file name with date
-        log_file = log_dir / f"notifications_{datetime.now().strftime('%Y%m%d')}.log"
+        log_file = log_dir / f"notifications_{timestamp.strftime('%Y%m%d')}.log"
 
         try:
             with open(log_file, "a") as f:
-                timestamp = datetime.now().isoformat()
                 log_entry = {
-                    "timestamp": timestamp,
+                    "timestamp": timestamp.isoformat(),
                     "severity": severity,
                     "alert_type": alert_type,
                     "subject": subject,
