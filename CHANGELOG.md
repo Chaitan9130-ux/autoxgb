@@ -162,6 +162,7 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- `NotificationService` uses the `timestamp` passed to `send_*` for the history record, the log entry and the log file's date, so replayed alerts are logged at their own time (#251).
 - `TimeSeriesDecomposer` rejects a period that is not an integer >= 2, and
   `decompose(period=0)` no longer falls back to the constructor's period (#254).
 - `AutoLagSelector.fit` clears stored ACF and PACF values at the start of each
